@@ -31,8 +31,6 @@ export default function CursorGlow() {
       scaleY: 1,
       speedMult: 0.6 + Math.random() * 0.8,
       noiseMult: 0.6 + Math.random() * 0.8,
-      restingFrames: 0,
-      isResting: false,
     }))
 
     let firstMove = true
@@ -150,7 +148,6 @@ export default function CursorGlow() {
 
       // Step 1: Attraction vers le curseur — force proportionnelle à la distance
       for (const b of bubbles) {
-        if (b.isResting) continue
         const dx = cx - b.x
         const dy = cy - b.y
         const dist = Math.sqrt(dx * dx + dy * dy)
@@ -164,7 +161,6 @@ export default function CursorGlow() {
       // Step 2: Séparation inter-bulles
       for (let i = 0; i < bubbles.length; i++) {
         for (let j = i + 1; j < bubbles.length; j++) {
-          if (bubbles[i].isResting || bubbles[j].isResting) continue
           const dx = bubbles[j].x - bubbles[i].x
           const dy = bubbles[j].y - bubbles[i].y
           const dist = Math.sqrt(dx * dx + dy * dy)
@@ -223,19 +219,33 @@ export default function CursorGlow() {
               const absNy = Math.abs(ny)
               if (absNx > absNy) {
                 b.scaleX = 0.65; b.scaleY = 1.3
-                b.vx *= -0.1
               } else {
                 b.scaleY = 0.65; b.scaleX = 1.3
-                b.vy *= -0.1
               }
 
-              // Check if attraction points into the hitbox
+              // Remove normal component from velocity (no bounce)
+              const vDotN = b.vx * nx + b.vy * ny
+              if (vDotN < 0) {
+                b.vx -= vDotN * nx
+                b.vy -= vDotN * ny
+              }
+
+              // Project attraction along tangent so bubble slides around corner
               const attractDx = cx - b.x
               const attractDy = cy - b.y
-              const dot = attractDx * (-nx) + attractDy * (-ny)
-              if (dot > 0) {
-                b.isResting = true
-                b.restingFrames = 30
+              const attractDist = Math.sqrt(attractDx * attractDx + attractDy * attractDy)
+              if (attractDist > 0.5) {
+                const aDotN = (attractDx / attractDist) * nx + (attractDy / attractDist) * ny
+                if (aDotN < 0) {
+                  const tangentX = (attractDx / attractDist) - aDotN * nx
+                  const tangentY = (attractDy / attractDist) - aDotN * ny
+                  const tangentLen = Math.sqrt(tangentX * tangentX + tangentY * tangentY)
+                  if (tangentLen > 0.01) {
+                    const strength = Math.min(attractDist * 0.008, 4.0) * b.speedMult
+                    b.vx += (tangentX / tangentLen) * strength * 0.5
+                    b.vy += (tangentY / tangentLen) * strength * 0.5
+                  }
+                }
               }
             }
           } else if (!inCorner) {
@@ -257,57 +267,53 @@ export default function CursorGlow() {
             b.x += escape.px * escape.depth
             b.y += escape.py * escape.depth
 
-            if (escape.px !== 0) { b.vx *= -0.1; b.scaleX = 0.6; b.scaleY = 1.35 }
-            if (escape.py !== 0) { b.vy *= -0.1; b.scaleY = 0.6; b.scaleX = 1.35 }
+            if (escape.px !== 0) { b.scaleX = 0.6; b.scaleY = 1.35 }
+            if (escape.py !== 0) { b.scaleY = 0.6; b.scaleX = 1.35 }
 
-            // Check if attraction points into the hitbox
+            // Remove normal component from velocity (no bounce)
+            const nx = escape.px
+            const ny = escape.py
+            const vDotN = b.vx * nx + b.vy * ny
+            if (vDotN < 0) {
+              b.vx -= vDotN * nx
+              b.vy -= vDotN * ny
+            }
+
+            // Project attraction along tangent so bubble slides along edge
             const attractDx = cx - b.x
             const attractDy = cy - b.y
-            const dot = attractDx * escape.px + attractDy * escape.py
-            if (dot < 0) {
-              b.isResting = true
-              b.restingFrames = 30
+            const attractDist = Math.sqrt(attractDx * attractDx + attractDy * attractDy)
+            if (attractDist > 0.5) {
+              const aDotN = (attractDx / attractDist) * nx + (attractDy / attractDist) * ny
+              if (aDotN < 0) {
+                const tangentX = (attractDx / attractDist) - aDotN * nx
+                const tangentY = (attractDy / attractDist) - aDotN * ny
+                const tangentLen = Math.sqrt(tangentX * tangentX + tangentY * tangentY)
+                if (tangentLen > 0.01) {
+                  const strength = Math.min(attractDist * 0.008, 4.0) * b.speedMult
+                  b.vx += (tangentX / tangentLen) * strength * 0.5
+                  b.vy += (tangentY / tangentLen) * strength * 0.5
+                }
+              }
             }
           }
         }
 
-        // Resting state management
-        if (b.isResting && !colliding) {
-          b.restingFrames--
-          if (b.restingFrames <= 0) {
-            b.isResting = false
-          }
-        }
-        if (b.isResting && colliding) {
-          b.restingFrames = 30
-        }
-
         // Recovery toward round shape
-        if (!colliding && !b.isResting) {
+        if (!colliding) {
           b.scaleX += (1 - b.scaleX) * 0.12
           b.scaleY += (1 - b.scaleY) * 0.12
         }
-        if (!colliding && b.isResting) {
-          b.scaleX += (1 - b.scaleX) * 0.04
-          b.scaleY += (1 - b.scaleY) * 0.04
-        }
 
         // Step 4: Damping + position update
-        if (b.isResting) {
-          b.vx = 0
-          b.vy = 0
-        } else {
-          b.vx *= 0.85
-          b.vy *= 0.85
-        }
+        b.vx *= 0.85
+        b.vy *= 0.85
         b.x += b.vx
         b.y += b.vy
 
         // Step 5: Cohesion noise
-        if (!b.isResting) {
-          b.vx += (Math.random() - 0.5) * 0.05 * b.noiseMult
-          b.vy += (Math.random() - 0.5) * 0.05 * b.noiseMult
-        }
+        b.vx += (Math.random() - 0.5) * 0.05 * b.noiseMult
+        b.vy += (Math.random() - 0.5) * 0.05 * b.noiseMult
       }
 
       // Viewport boundary clamp (header + edges)
