@@ -186,6 +186,8 @@
     "variantOf": "Variante de",
     "variantOfFull": "Cette recette est une variante de",
     "variants": "Variantes",
+    "similar": "Recettes similaires",
+    "similarSubtitle": "À découvrir aussi",
     "proposeVariant": "Proposer une variante",
     "variantOfRecipe": "Vous proposez une variante de {{name}}",
     "seasonal": "Cocktails de saison",

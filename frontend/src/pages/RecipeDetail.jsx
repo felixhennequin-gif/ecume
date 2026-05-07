@@ -33,6 +33,7 @@ export default function RecipeDetail() {
   const [portionCount, setPortionCount] = useState(1)
   const [collectionModalOpen, setCollectionModalOpen] = useState(false)
   const [tastingModalOpen, setTastingModalOpen] = useState(false)
+  const [similar, setSimilar]           = useState([])
   const { toggle: toggleShoppingCart, has: isInCart } = useShoppingCart()
 
   // Chargement de la recette et des commentaires
@@ -67,6 +68,12 @@ export default function RecipeDetail() {
         setMyComment(mine)
         if (avg !== undefined) { setAvgRating(avg); setRatingsCount(cnt ?? 0) }
       })
+      .catch(() => {})
+
+    // Recettes similaires (maillage interne SEO + découverte UX)
+    authFetch(`/api/recipes/${id}/similar`, { signal })
+      .then((r) => r.ok ? r.json() : { data: [] })
+      .then(({ data }) => setSimilar(data || []))
       .catch(() => {})
 
     return () => controller.abort()
@@ -336,6 +343,37 @@ export default function RecipeDetail() {
           )}
         </div>
       </div>
+
+      {/* Recettes similaires — maillage interne SEO */}
+      {similar.length > 0 && (
+        <section className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 mb-10">
+          <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-1">{t('recipes.similar')}</h2>
+          <p className="text-sm text-gray-500 dark:text-gray-400 mb-4">{t('recipes.similarSubtitle')}</p>
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+            {similar.map((r) => (
+              <Link
+                key={r.id}
+                to={`/recipes/${r.slug || r.id}`}
+                className="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden hover:shadow-md hover:border-gold-300 dark:hover:border-gold-500 transition-all"
+              >
+                <img
+                  src={getImageUrl(r.imageUrl)}
+                  alt={r.name}
+                  loading="lazy"
+                  className="w-full h-24 object-cover bg-gray-100 dark:bg-gray-700"
+                />
+                <div className="p-2.5">
+                  <h3 className="text-sm font-medium text-gray-900 dark:text-gray-100 truncate">{r.name}</h3>
+                  <div className="flex items-center gap-2 mt-1 text-xs text-gray-500 dark:text-gray-400">
+                    <DifficultyBadge difficulty={r.difficulty} />
+                    <span>{r.prepTime} min</span>
+                  </div>
+                </div>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* Commentaires */}
       <div className="h-px bg-gold-200 dark:bg-gold-800/40 mb-5" aria-hidden="true" />

@@ -1,5 +1,5 @@
 const { Router } = require('express');
-const { getAllRecipes, getRecipeById, getSeasonalRecipes, createRecipe, updateRecipe, deleteRecipe, publishRecipe, unpublishRecipe } = require('../controllers/recipe-controller');
+const { getAllRecipes, getRecipeById, getSimilarRecipes, getSeasonalRecipes, createRecipe, updateRecipe, deleteRecipe, publishRecipe, unpublishRecipe } = require('../controllers/recipe-controller');
 const { getDailyRecipe } = require('../controllers/daily-controller');
 const { getAdventRecipe, getAdventSummary } = require('../controllers/advent-controller');
 const { getRecommendedRecipes } = require('../controllers/recommendation-controller');
@@ -17,6 +17,7 @@ router.get('/advent',     cacheMiddleware(3600), getAdventSummary);
 router.get('/advent/:day', cacheMiddleware(3600), getAdventRecipe);
 router.get('/:id/history',           optionalAuth, getRecipeHistory);
 router.get('/:id/revisions/:version', optionalAuth, getRevision);
+router.get('/:id/similar', optionalAuth, cacheMiddleware(3600), getSimilarRecipes); // cache 1h, public
 // Pas de cache ici : la réponse contient des champs spécifiques à l'utilisateur (isFavorited, userScore) — #251
 router.get('/:id',        optionalAuth, getRecipeById);
 router.post('/',         requireAuth,  createRecipe);
