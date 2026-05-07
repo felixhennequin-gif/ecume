@@ -14,9 +14,9 @@ const logger = require('../logger');
 const { createNotification, notifyFollowers } = require('../services/notification-service');
 const { bustRecipeCache } = require('../services/recipe-cache-service');
 const { resolveTagNames } = require('./tag-controller');
-const { parseId, parseIdOrSlug, badRequest, notFound, forbidden } = require('../helpers');
+const { parseIdOrSlug, badRequest, notFound, forbidden, validationError } = require('../helpers');
 const { generateRecipeSlug, uniqueSlug } = require('../utils/slugify');
-const { includeDetail, includeList, enrichRecipes, flattenRecipe, handlePrismaError } = require('../helpers/recipe-helpers');
+const { includeDetail, includeList, enrichRecipes, flattenRecipe } = require('../helpers/recipe-helpers');
 const { createRecipeSchema, updateRecipeSchema, formatZodError } = require('../schemas');
 const { checkAndAwardBadges } = require('../services/badge-service');
 const { recipeListSchema, search } = require('../services/recipe-search-service');
@@ -27,7 +27,7 @@ const getAllRecipes = async (req, res, next) => {
   try {
     const parsed = recipeListSchema.safeParse(req.query);
     if (!parsed.success) {
-      return res.status(400).json({ error: parsed.error.flatten().fieldErrors, code: 'VALIDATION_ERROR' });
+      return validationError(res, parsed.error);
     }
 
     const result = await search({ ...parsed.data, user: req.user });
@@ -538,4 +538,70 @@ const getSeasonalRecipes = async (req, res, next) => {
   }
 };
 
-module.exports = { getAllRecipes, getRecipeById, getSeasonalRecipes, createRecipe, updateRecipe, deleteRecipe, publishRecipe, unpublishRecipe };
+// GET /recipes/:id/similar — recettes similaires pour le maillage interne SEO
+// Stratégie : même catégorie + tags partagés, scorées et triées
+const getSimilarRecipes = async (req, res, next) => {
+  try {
+    const parsed = parseIdOrSlug(req.params.id);
+    if (!parsed) return badRequest(res, 'id invalide');
+    const where = parsed.id ? { id: parsed.id } : { slug: parsed.slug };
+
+    const source = await prisma.recipe.findUnique({
+      where,
+      select: {
+        id: true,
+        categoryId: true,
+        tags: { select: { tagId: true } },
+      },
+    });
+    if (!source) return notFound(res, 'Recette introuvable');
+
+    const tagIds = source.tags.map((rt) => rt.tagId);
+    const limit = Math.min(parseInt(req.query.limit, 10) || 6, 12);
+
+    // Candidats : même catégorie OU tag partagé, jusqu'à 4× la limite pour le scoring
+    const candidates = await prisma.recipe.findMany({
+      where: {
+        AND: [
+          { id: { not: source.id } },
+          { status: 'PUBLISHED' },
+          {
+            OR: [
+              { categoryId: source.categoryId },
+              tagIds.length > 0 ? { tags: { some: { tagId: { in: tagIds } } } } : { id: -1 },
+            ],
+          },
+        ],
+      },
+      include: includeList,
+      take: limit * 4,
+    });
+
+    // Scoring : même catégorie = 5 points, chaque tag partagé = 1 point
+    const tagSet = new Set(tagIds);
+    const scored = candidates.map((c) => {
+      const categoryScore = c.categoryId === source.categoryId ? 5 : 0;
+      const sharedTagsScore = c.tags.reduce(
+        (acc, rt) => acc + (tagSet.has(rt.tagId) ? 1 : 0),
+        0,
+      );
+      return { recipe: c, score: categoryScore + sharedTagsScore };
+    });
+
+    scored.sort((a, b) => {
+      if (b.score !== a.score) return b.score - a.score;
+      // Tie-break sur le nombre de notes (proxy de popularité)
+      const aCount = a.recipe._count?.ratings || 0;
+      const bCount = b.recipe._count?.ratings || 0;
+      return bCount - aCount;
+    });
+
+    const top = scored.slice(0, limit).map((s) => s.recipe);
+    const enriched = await enrichRecipes(top);
+    res.json({ data: enriched });
+  } catch (err) {
+    next(err);
+  }
+};
+
+module.exports = { getAllRecipes, getRecipeById, getSimilarRecipes, getSeasonalRecipes, createRecipe, updateRecipe, deleteRecipe, publishRecipe, unpublishRecipe };

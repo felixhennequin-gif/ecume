@@ -19,10 +19,18 @@ router.get('/sitemap.xml', async (req, res) => {
     const [recipes, users, collections, categories, tags] = await Promise.all([
       prisma.recipe.findMany({
         where: { status: 'PUBLISHED' },
-        select: { id: true, updatedAt: true },
+        select: { id: true, slug: true, updatedAt: true },
         orderBy: { updatedAt: 'desc' },
       }),
+      // Seulement les users avec au moins une recette publiée ou une collection publique
+      // (évite d'exposer 300+ profils vides à Google qui les ignorerait de toute façon)
       prisma.user.findMany({
+        where: {
+          OR: [
+            { recipes: { some: { status: 'PUBLISHED' } } },
+            { collections: { some: { isPublic: true } } },
+          ],
+        },
         select: { id: true, createdAt: true },
       }),
       prisma.collection.findMany({
@@ -45,10 +53,11 @@ router.get('/sitemap.xml', async (req, res) => {
     // Catalogue
     urls += url(`${SITE_URL}/recipes`, now, 'daily', '0.9');
 
-    // Recettes
+    // Recettes — URL canonique par slug si disponible, sinon ID numérique
     for (const r of recipes) {
       const lastmod = r.updatedAt.toISOString().split('T')[0];
-      urls += url(`${SITE_URL}/recipes/${r.id}`, lastmod, 'weekly', '0.8');
+      const path = r.slug || r.id;
+      urls += url(`${SITE_URL}/recipes/${path}`, lastmod, 'weekly', '0.8');
     }
 
     // Pages catégories SEO

@@ -8,7 +8,7 @@ const helmet = require('helmet');
 const multer = require('multer');
 const fs = require('fs');
 const FileType = require('file-type');
-const { generalLimiter, authLimiter } = require('./rateLimiter');
+const { generalLimiter } = require('./rateLimiter');
 const { requireAuth } = require('./middleware/auth');
 const prisma = require('./prisma');
 
@@ -229,6 +229,10 @@ const barRoutes   = require('./routes/bar-routes');
 const badgeRoutes = require('./routes/badge-routes');
 apiRouter.use('/bar',    barRoutes);
 apiRouter.use('/badges', badgeRoutes);
+
+// Routes admin (protégées par x-admin-secret)
+const adminRoutes = require('./routes/admin-routes');
+apiRouter.use('/admin', adminRoutes);
 
 // Widget embeddable (hors /api — HTML direct)
 const embedRoutes = require('./routes/embed-routes');

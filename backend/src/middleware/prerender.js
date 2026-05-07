@@ -26,25 +26,40 @@ function escapeHtml(str) {
 
 // Génère le JSON-LD Schema.org pour une recette
 function buildRecipeJsonLd(recipe, siteUrl, avgRating, ratingsCount) {
+  // Mots-clés depuis les tags (RecipeTag → tag.name)
+  const tagNames = recipe.tags
+    ?.map((rt) => rt.tag?.name)
+    .filter(Boolean);
+
+  const prepTimeIso = recipe.prepTime ? `PT${recipe.prepTime}M` : undefined;
+
   const schema = {
     '@context': 'https://schema.org',
     '@type': 'Recipe',
     name: recipe.name,
+    url: `${siteUrl}/recipes/${recipe.slug || recipe.id}`,
     image: recipe.imageUrl
       ? (recipe.imageUrl.startsWith('http') ? recipe.imageUrl : `${siteUrl}${recipe.imageUrl}`)
       : undefined,
     author: recipe.author ? { '@type': 'Person', name: recipe.author.pseudo } : undefined,
     datePublished: recipe.createdAt?.toISOString?.() || recipe.createdAt,
     description: recipe.description || `${recipe.name} — Recette de cocktail`,
-    prepTime: recipe.prepTime ? `PT${recipe.prepTime}M` : undefined,
+    prepTime: prepTimeIso,
+    // Les cocktails n'ont pas de cuisson : totalTime = prepTime, requis par Google pour rich snippets
+    totalTime: prepTimeIso,
     recipeCategory: recipe.category?.name,
+    // recipeCuisine : "cocktail" + nom de catégorie pour donner un signal supplémentaire
+    recipeCuisine: 'Cocktail',
+    keywords: tagNames?.length ? tagNames.join(', ') : undefined,
     recipeIngredient: recipe.ingredients?.map((ri) =>
       `${ri.quantity || ''} ${ri.unit || ''} ${ri.ingredient?.name || ''}`.trim()
     ),
     recipeInstructions: recipe.steps?.map((s) => ({
       '@type': 'HowToStep',
+      name: `Étape ${s.order}`,
       position: s.order,
       text: s.description,
+      url: `${siteUrl}/recipes/${recipe.slug || recipe.id}#etape-${s.order}`,
     })),
     recipeYield: recipe.servings ? `${recipe.servings} portions` : undefined,
   };
@@ -125,6 +140,7 @@ async function prerenderMiddleware(req, res, next) {
           author: true,
           ingredients: { include: { ingredient: true } },
           steps: { orderBy: { order: 'asc' } },
+          tags: { include: { tag: true } },
         },
       });
       if (recipe && recipe.status === 'PUBLISHED') {
@@ -135,16 +151,41 @@ async function prerenderMiddleware(req, res, next) {
           _avg: { score: true },
           _count: { score: true },
         });
-        const jsonLd = buildRecipeJsonLd(recipe, siteUrl, agg._avg.score, agg._count.score);
+        const recipeJsonLd = buildRecipeJsonLd(recipe, siteUrl, agg._avg.score, agg._count.score);
+        // BreadcrumbList : Accueil > Catégorie > Recette (aide Google à comprendre la hiérarchie)
+        const canonicalUrl = `${siteUrl}/recipes/${recipe.slug || recipe.id}`;
+        const breadcrumbItems = [
+          { '@type': 'ListItem', position: 1, name: 'Accueil', item: siteUrl },
+        ];
+        if (recipe.category) {
+          breadcrumbItems.push({
+            '@type': 'ListItem',
+            position: 2,
+            name: recipe.category.name,
+            item: `${siteUrl}/categories/${recipe.category.slug}`,
+          });
+        }
+        breadcrumbItems.push({
+          '@type': 'ListItem',
+          position: breadcrumbItems.length + 1,
+          name: recipe.name,
+          item: canonicalUrl,
+        });
+        const breadcrumbJsonLd = JSON.stringify({
+          '@context': 'https://schema.org',
+          '@type': 'BreadcrumbList',
+          itemListElement: breadcrumbItems,
+        });
+        const combinedJsonLd = `${breadcrumbJsonLd}</script>\n  <script type="application/ld+json">${recipeJsonLd}`;
         // OG image dynamique générée par l'endpoint /api/recipes/:id/og-image
         const ogImage = `${siteUrl}/api/recipes/${recipe.id}/og-image`;
         return res.send(renderMetaPage({
           title: `${recipe.name} — Écume`,
           description: desc.substring(0, 160),
           image: ogImage,
-          url: fullUrl,
+          url: canonicalUrl,
           type: 'article',
-          jsonLd,
+          jsonLd: combinedJsonLd,
         }));
       }
     }

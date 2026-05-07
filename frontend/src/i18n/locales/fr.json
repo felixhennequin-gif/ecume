@@ -186,6 +186,8 @@
     "variantOf": "Variante de",
     "variantOfFull": "Cette recette est une variante de",
     "variants": "Variantes",
+    "similar": "Recettes similaires",
+    "similarSubtitle": "À découvrir aussi",
     "proposeVariant": "Proposer une variante",
     "variantOfRecipe": "Vous proposez une variante de {{name}}",
     "seasonal": "Cocktails de saison",
@@ -435,7 +437,9 @@
     "starsRating": "{{rating}} sur {{max}} étoiles",
     "errorTitle": "Oops ! Une erreur est survenue",
     "errorMessage": "Quelque chose s'est mal passé…",
-    "edit": "Modifier"
+    "edit": "Modifier",
+    "show": "Afficher",
+    "hide": "Masquer"
   },
   "stats": {
     "recipes": "Recettes",

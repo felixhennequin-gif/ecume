@@ -33,6 +33,7 @@ export default function RecipeDetail() {
   const [portionCount, setPortionCount] = useState(1)
   const [collectionModalOpen, setCollectionModalOpen] = useState(false)
   const [tastingModalOpen, setTastingModalOpen] = useState(false)
+  const [similar, setSimilar]           = useState([])
   const { toggle: toggleShoppingCart, has: isInCart } = useShoppingCart()
 
   // Chargement de la recette et des commentaires
@@ -67,6 +68,12 @@ export default function RecipeDetail() {
         setMyComment(mine)
         if (avg !== undefined) { setAvgRating(avg); setRatingsCount(cnt ?? 0) }
       })
+      .catch(() => {})
+
+    // Recettes similaires (maillage interne SEO + découverte UX)
+    authFetch(`/api/recipes/${id}/similar`, { signal })
+      .then((r) => r.ok ? r.json() : { data: [] })
+      .then(({ data }) => setSimilar(data || []))
       .catch(() => {})
 
     return () => controller.abort()
@@ -202,13 +209,23 @@ export default function RecipeDetail() {
         {/* Colonne gauche : image + ingrédients (sidebar) */}
         <div className="lg:w-2/5 lg:shrink-0">
           <div className="relative aspect-video rounded-xl overflow-hidden mb-6 bg-gray-100 dark:bg-gray-700">
-            <img
-              src={getImageUrl(recipe.imageUrl)}
-              alt={recipe.name}
-              fetchpriority="high"
-              className="w-full h-full object-cover"
-            />
-            <div className="absolute inset-0 bg-gradient-to-t from-black/20 to-transparent" />
+            {recipe.imageUrl ? (
+              <>
+                <img
+                  src={getImageUrl(recipe.imageUrl)}
+                  alt={recipe.name}
+                  fetchpriority="high"
+                  className="w-full h-full object-cover"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/20 to-transparent" />
+              </>
+            ) : (
+              <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-gold-50 to-gold-100 dark:from-ink-800 dark:to-ink-700">
+                <span className="font-serif text-2xl text-gold-400 dark:text-gold-500 text-center px-6 leading-snug">
+                  {recipe.name}
+                </span>
+              </div>
+            )}
           </div>
 
           {/* Titre + meta (mobile uniquement) */}
@@ -237,7 +254,8 @@ export default function RecipeDetail() {
           {/* Étapes */}
           {recipe.steps?.length > 0 && (
             <section className="mb-8">
-              <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-3">{t('recipes.preparation')}</h2>
+              <div className="h-px bg-gold-200 dark:bg-gold-800/40 mb-5" aria-hidden="true" />
+              <h2 className="section-title text-xl text-gray-900 dark:text-gray-100 mb-4">{t('recipes.preparation')}</h2>
               <ol className="space-y-4">
                 {recipe.steps.map((step) => {
                   const duration = extractDuration(step.description)
@@ -268,7 +286,8 @@ export default function RecipeDetail() {
           {/* Variantes */}
           {recipe.variants?.length > 0 && (
             <section className="mb-8">
-              <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-3">{t('recipes.variants')}</h2>
+              <div className="h-px bg-gold-200 dark:bg-gold-800/40 mb-5" aria-hidden="true" />
+              <h2 className="section-title text-xl text-gray-900 dark:text-gray-100 mb-4">{t('recipes.variants')}</h2>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                 {recipe.variants.map((v) => (
                   <Link
@@ -325,7 +344,39 @@ export default function RecipeDetail() {
         </div>
       </div>
 
+      {/* Recettes similaires — maillage interne SEO */}
+      {similar.length > 0 && (
+        <section className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 mb-10">
+          <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-1">{t('recipes.similar')}</h2>
+          <p className="text-sm text-gray-500 dark:text-gray-400 mb-4">{t('recipes.similarSubtitle')}</p>
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+            {similar.map((r) => (
+              <Link
+                key={r.id}
+                to={`/recipes/${r.slug || r.id}`}
+                className="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden hover:shadow-md hover:border-gold-300 dark:hover:border-gold-500 transition-all"
+              >
+                <img
+                  src={getImageUrl(r.imageUrl)}
+                  alt={r.name}
+                  loading="lazy"
+                  className="w-full h-24 object-cover bg-gray-100 dark:bg-gray-700"
+                />
+                <div className="p-2.5">
+                  <h3 className="text-sm font-medium text-gray-900 dark:text-gray-100 truncate">{r.name}</h3>
+                  <div className="flex items-center gap-2 mt-1 text-xs text-gray-500 dark:text-gray-400">
+                    <DifficultyBadge difficulty={r.difficulty} />
+                    <span>{r.prepTime} min</span>
+                  </div>
+                </div>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
+
       {/* Commentaires */}
+      <div className="h-px bg-gold-200 dark:bg-gold-800/40 mb-5" aria-hidden="true" />
       <CommentSection
         recipeId={id}
         isOwnRecipe={isOwnRecipe}
