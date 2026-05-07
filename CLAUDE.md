@@ -36,7 +36,7 @@ Serveur Debian local : `192.168.1.85`
 ## Architecture des dossiers
 
 ```
-cocktail-app/
+ecume/
 ├── backend/
 │   ├── prisma/
 │   │   ├── schema.prisma        # Schéma BDD (33 modèles, 6 enums)
