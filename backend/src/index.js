@@ -306,8 +306,9 @@ setInterval(() => {
 
 // Démarrage du serveur (uniquement si exécuté directement, pas via require)
 if (require.main === module) {
-  const server = app.listen(PORT, () => {
-    console.log(`Serveur démarré sur le port ${PORT}`);
+  const HOST = process.env.HOST || '127.0.0.1';
+  const server = app.listen(PORT, HOST, () => {
+    console.log(`Serveur démarré sur ${HOST}:${PORT}`);
 
     // Ping Google pour signaler le sitemap (une seule fois au démarrage)
     const sitemapUrl = `${process.env.SITE_URL || 'https://cocktail-app.fr'}/sitemap.xml`;
