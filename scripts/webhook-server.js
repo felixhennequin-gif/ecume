@@ -52,8 +52,8 @@ const server = http.createServer((req, res) => {
       return
     }
 
-    // Ignorer tout ce qui n'est pas un push sur dev
-    if (payload.ref !== 'refs/heads/dev') {
+    // Ignorer tout ce qui n'est pas un push sur main (main = prod, cf CLAUDE.md)
+    if (payload.ref !== 'refs/heads/main') {
       console.log(`[${new Date().toISOString()}] Push ignoré (${payload.ref})`)
       res.writeHead(200)
       res.end('Branche ignorée')
@@ -79,6 +79,6 @@ const server = http.createServer((req, res) => {
   })
 })
 
-server.listen(PORT, () => {
-  console.log(`[${new Date().toISOString()}] Webhook server démarré sur port ${PORT}`)
+server.listen(PORT, '127.0.0.1', () => {
+  console.log(`[${new Date().toISOString()}] Webhook server démarré sur 127.0.0.1:${PORT}`)
 })
