@@ -18,9 +18,9 @@
 | Push | `web-push` (Web Push API) |
 | Export | `pdfkit` (PDF), `sharp` (images/OG cards) |
 
-Serveur Debian local : `192.168.1.85`
-- API backend : `http://192.168.1.85:3000`
-- Frontend dev : `http://192.168.1.85:5173`
+Serveur Debian local : `<serveur-local>`
+- API backend : `http://<serveur-local>:3000`
+- Frontend dev : `http://<serveur-local>:5173`
 - Production : `https://cocktail-app.fr` (Nginx + Cloudflare Tunnel, TLS géré par Cloudflare)
 
 ## Git Workflow
@@ -563,7 +563,7 @@ psql -h localhost -U cocktail_user -d cocktails_db
 - Upload : validation MIME type + magic bytes (JPEG/PNG/WebP/GIF uniquement, pas de SVG — vecteur XSS)
 - Proxy Vite (dev uniquement) : `/api/*` → `http://localhost:3001`. En prod, Nginx gère le proxy vers port 3000.
 - Warning `pg DeprecationWarning` sur `client.query()` : vient de `@prisma/adapter-pg`, pas actionnable
-- Compte admin : felix.hennequin1@gmail.com / pseudo "felix"
+- Compte admin : créé au seed / promu via `UPDATE "User" SET role = 'ADMIN' WHERE pseudo = '<pseudo>';`
 - Tags normalisés : `name.trim().toLowerCase()` à la création/résolution
 - Cocktail du jour : déterministe via `SHA-256(YYYY-MM-DD)` modulo nombre de recettes publiées, cache Redis jusqu'à minuit
 - Variantes : max 1 niveau (pas de variante de variante), `parentRecipeId` nullable

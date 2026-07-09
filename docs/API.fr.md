@@ -1,7 +1,7 @@
-> [🇬🇧 English](README.md) | 🇫🇷 **Français**
+> [🇬🇧 English](API.md) | 🇫🇷 **Français**
 
 <p align="center">
-  <img src="brand/ecume-icon.svg" alt="Écume" width="48" />
+  <img src="../brand/ecume-icon.svg" alt="Écume" width="48" />
 </p>
 
 <h1 align="center">Écume API</h1>
@@ -12,7 +12,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/felixhennequin-gif/cocktail-app/actions/workflows/ci.yml"><img src="https://github.com/felixhennequin-gif/cocktail-app/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+  <a href="https://github.com/felixhennequin-gif/ecume/actions/workflows/ci.yml"><img src="https://github.com/felixhennequin-gif/ecume/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
 </p>
 
 ---
