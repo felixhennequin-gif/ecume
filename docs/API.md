@@ -1,7 +1,7 @@
 > 🇬🇧 **English** | [🇫🇷 Français](API.fr.md)
 
 <p align="center">
-  <img src="brand/ecume-icon.svg" alt="Écume" width="48" />
+  <img src="../brand/ecume-icon.svg" alt="Écume" width="48" />
 </p>
 
 <h1 align="center">Écume API</h1>
